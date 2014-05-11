@@ -441,6 +441,10 @@ std::shared_ptr<MyClass> myobj = make_shared<MyClass>();
 
 # Considering Portability
 
+## Know your types
+
+Most portability issues that generate warnings are because we are not careful about our types. standard library and arrays are indexed with size_t. Standard containers sizes are reported in size_t. char vs unsigned char.
+
 # Considering Threadability
 
 ## Avoid Global Data
@@ -569,7 +573,14 @@ Stroustrup, the original designer of C++, [makes this point](http://www.stroustr
 
 # Consider Enabling Scripting
 
-The combination of scripting and compiled languages is very powerful. It gives us the things we've come to love about compiled languages: type safety, performance, thread safety options, consistent memory model while also giving us the flexibility to try something new quickly without a full rebuild
+The combination of scripting and compiled languages is very powerful. It gives us the things we've come to love about compiled languages: type safety, performance, thread safety options, consistent memory model while also giving us the flexibility to try something new quickly without a full rebuild.
+
+The VM based compiled languages have learned this already: jruby, jython, ironruby, ironpython
+
+* chaiscript
+* angelscript
+* luabind
+* SWIG
 
 # Further Reading
 

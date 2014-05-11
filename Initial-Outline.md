@@ -18,13 +18,14 @@ Source control is an absolute necessity for any software development project. If
 
 ## Build Tool
 
-Use an industry standard widely accepted build tool. This prevents you from reinventing the wheel whenever you discovere / link to a new library / package your product / etc. Examples include:
+Use an industry standard widely accepted build tool. This prevents you from reinventing the wheel whenever you discover / link to a new library / package your product / etc. Examples include:
 
  * [cmake](http://cmake.org)
  * [waf](http://waf.googlecode.com)
  * ninja - can greatly improve the incremental build time of your larger projects. Can be used as a target for cmake
+ * google's build tool
 
-Remember, it's not just a build tool, it's also a programming language. Try to maintain good clean maintainable build scripts and follow the recommended practices for the tool you are using
+Remember, it's not just a build tool, it's also a programming language. Try to maintain good clean build scripts and follow the recommended practices for the tool you are using
 
 ## Continuous Integration
 
@@ -36,6 +37,7 @@ Continuous Integration (CI) tools automatically build the source code as changes
    * works well with C++
    * designed for use with github
    * free for public repositories on github
+ * Hudson CI
  * Decent CI
 
 If you have an opensource, publicly hosted project on github, go enable travis-ci integration right now. We'll wait for you to come back.
@@ -56,9 +58,18 @@ You should use as many compilers as you can for your platform(s). Each compiler 
  * `-Wnon-virtual-dtor` warn the user if a class with virtual functions has a non-virtual destructor. This helps catch hard to track down memory errors
  * `-pedantic`
 
+`-Weffc++` warning mode can be too noisy, but if it works for your project, use it also.
+
 ### MSVC
 
-`/W4` - All warnings
+`/W4` - All reasonable warnings
+`/w44640` - Enable warning on thread un-safe static member initialization
+
+Not recommended
+
+`/Wall` - Also warns on files included from the standard library, so it's not very useful and creates too many extra warnings. 
+
+
 
 ### General
 
@@ -79,11 +90,47 @@ clang-tidy
 
 ## Static Analyzers
 
+### cppcheck
+Cppcheck is free and opensource. It strives for 0 false positives and does a good job at it. Therefor all warning should be enabled: -enable=all
+
+### Clang's Static Analyzer
+
+Clang's analyzer's default options are good for the respective platform. It can be used directly [from cmake](http://garykramlich.blogspot.com/2011/10/using-scan-build-from-clang-with-cmake.html). They can also be called via clang-check and clang-tidy from the LLVM Based Tools.
+
+
+### MSVC's Static Analyzer
+
+Can be enabled with the `/analyze` [command line option](http://msdn.microsoft.com/en-us/library/ms173498.aspx). For now we will stick with the default options.
+
 commercial options
+
+
 
 ## Runtime Checkers
 
-### Code Coverage
+### Code Coverage Analysis
+
+A coverage analysis tool shall be run when tests are executed to make sure the entire application is being tested. Unfortunately, coverage analysis requires that compiler optimizations be disabled. This can result in significantly longer test execution times.
+
+The most likely candidate for a coverage visualization is the [lcov](http://ltp.sourceforge.net/coverage/lcov.php) project. A secondary option is [coveralls](https://coveralls.io/), which is free for open source projects.
+
+<link to chaiscript example of using it>
+
+### GCC/Clang Sanitizers
+
+* address
+* thread
+* undefined
+
+
+## Ignoring Warnings
+
+If it is determined by team consensus that the compiler or analyzer is warning on something that is either incorrect or unavoidable, the team will disable the specific error to as localized part of the code as possible.
+
+## Unit Tests
+
+There should be a test enabled for every feature or bug fix that is committed. See also "Code Coverage Analysis."
+
 
 
 # Style
@@ -328,6 +375,70 @@ One particularly large project (OpenStudio) uses .hpp and .cpp for user generate
 
 ## never ever mix tabs and spaces
 
+# Considering Safety
+
+
+## Const as much as possible
+`const` tells the compiler that a variable or method is immutable. This helps the compiler optimize the code and helps the developer know if a function side effects. Also, using `const &` prevents the compiler from copying data unnecessarily. [Here](http://kotaku.com/454293019) are some comments on const from John Carmack.
+
+```cpp
+// Bad Idea
+class MyClass
+{
+public:
+  MyClass(std::string t_value)
+    : m_value(t_value)
+  {
+  }
+
+  std::string get_value() 
+  {
+    return m_value;
+  }
+
+private:
+  std::string m_value;
+}
+
+
+// Good Idea
+class MyClass
+{
+public:
+  MyClass(const std::string &t_value)
+    : m_value(t_value)
+  {
+  }
+
+  std::string get_value() const
+  {
+    return m_value;
+  }
+
+private:
+  std::string m_value;
+}
+```
+
+## Avoid raw memory access
+
+Raw memory access, allocation and deallocation, are difficult to get correct in C++ without [risking memory errors and leaks](http://blog2.emptycrate.com/content/nobody-understands-c-part-6-are-you-still-using-pointers). C++11 provides tools to avoid these problems.
+
+```cpp
+// Bad Idea
+MyClass *myobj = new MyClass;
+
+// ...
+delete myobj;
+
+
+// Good Idea
+std::shared_ptr<MyClass> myobj = make_shared<MyClass>();
+// ... 
+// myobj is automatically freed for you whenever it is no longer used.
+```
+
+
 # Considering Portability
 
 # Considering Threadability
@@ -335,6 +446,8 @@ One particularly large project (OpenStudio) uses .hpp and .cpp for user generate
 ## Avoid Global Data
 
 This includes statics and singletons
+
+Global data leads to unintended sideeffects between functions and can make code difficult or impossible to parallelize. Even if the code is not intended today for parallelization, there is no reason to make it impossible for the future.
 
 ## Avoid Heap Operations
 
@@ -399,13 +512,57 @@ CCACHE, facebook's thing (warp)
 
 ## Runtime
 
+### Limit Variable Scope
+
+Variables should be declared as late as possible, and ideally, only when it's possible to initialize the object. Reduced variable scope results in less memory being used, more efficient code in general, and helps the compiler optimize the code further.
+
+```c++
+// Good idea
+for (int i = 0; i < 15; ++i)
+{
+  MyObject obj(i);
+  // do something with obj
+}
+
+// Bad Idea
+MyObject obj; // meaningless object initialization
+for (int i = 0; i < 15; ++i)
+{
+  obj = MyObject(i); // unnecessary assignment operation
+  // do something with obj
+}
+// obj is still taking up memory for no reason
+```
+
 ### Prefer double to float
 
 ### Prefer ++i to i++
+... when it is semantically correct. Pre-increment is [faster](http://blog2.emptycrate.com/content/why-i-faster-i-c) then post-increment because it does not require a copy of the object to be made.
+
+```cpp
+// Bad Idea
+for (int i = 0; i < 15; i++)
+{
+  std::cout << i << std::endl;
+}
+
+
+// Good Idea
+for (int i = 0; i < 15; ++i)
+{
+  std::cout << i << std::endl;
+}
+
+```
+
 
 # Language Features
 
 ## Use Exceptions
+
+Exceptions cannot be ignored. Return values, such as using `boost::optional`, can be ignored and if not checked can cause crashes or memory errors. An exception, on the other hand, can be caught and handled. Potentially all the way up the highest level of the application with a log and automatic restart of the application.
+
+Stroustrup, the original designer of C++, [makes this point](http://www.stroustrup.com/bs_faq2.html#exceptions-why) much better than I ever could.
 
 ## Don't be afraid of templates
 
@@ -416,4 +573,9 @@ The combination of scripting and compiled languages is very powerful. It gives u
 
 # Further Reading
 
-
+ * http://geosoft.no/development/cppstyle.html
+ * http://google-styleguide.googlecode.com/svn/trunk/cppguide.xml (Note that google's standard document makes several recommendations which we will NOT be following. For example, they explicitly forbid the use of exceptions, which makes [RAII](http://blog2.emptycrate.com/content/nobody-understands-c-part-2-raii) impossible.)
+ * http://www.parashift.com/c++-faq/
+ * http://www.cplusplus.com/
+ * http://sourceforge.net/apps/mediawiki/cppcheck/index.php?title=ListOfChecks
+ * http://emptycrate.com/ 

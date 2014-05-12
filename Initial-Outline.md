@@ -159,6 +159,10 @@ Name private data with a `m_` prefix to distinguish it from public data.
 
 Name function parameters with an `t_` prefix.
 
+## Never begin a preprocessor definition or identifer with _
+
+http://stackoverflow.com/questions/228783/what-are-the-rules-about-using-an-underscore-in-a-c-identifier
+
 ## Well formed example
 
 ```cpp

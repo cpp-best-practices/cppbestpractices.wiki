@@ -163,6 +163,13 @@ Name function parameters with an `t_` prefix.
 
 http://stackoverflow.com/questions/228783/what-are-the-rules-about-using-an-underscore-in-a-c-identifier
 
+## Don't name anything starting with an `_`
+
+If you do, you risk broaching on names reserved for implementation use
+
+http://stackoverflow.com/questions/228783/what-are-the-rules-about-using-an-underscore-in-a-c-identifier
+
+
 ## Well formed example
 
 ```cpp

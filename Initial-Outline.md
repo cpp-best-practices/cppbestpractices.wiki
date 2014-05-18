@@ -379,6 +379,9 @@ One particularly large project (OpenStudio) uses .hpp and .cpp for user generate
 
 ## never ever mix tabs and spaces
 
+## never put code with side effects inside an assert()
+
+
 # Considering Safety
 
 
